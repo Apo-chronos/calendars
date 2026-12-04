@@ -12,10 +12,24 @@ import pdfplumber
 from ..models import UAIC_NAMING, ParseResult, ReviewItem, ScheduleEvent
 
 DATE_RE = re.compile(r"^\d{2}\.\d{2}\.\d{4}\*?$")
-TIME_RE = re.compile(r"(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})")
+TIME_RE = re.compile(r"(\d{2}:\d{2})-(\d{2}:\d{2})")
+# Hour/minute separators seen in source PDFs: "14:00", "14.00", "14,00", "14h00".
+RAW_TIME_RE = re.compile(r"(?<![\d.])(\d{1,2})\s*[:.,h]\s*(\d{2})(?![\d.])")
 YEAR_RE = re.compile(r"\bAnul\s+(I|II|III|IV|V|VI)\b", re.IGNORECASE)
 OPTIONAL_RE = re.compile(r"\(\s*optional\s*(\d+)?\s*\)", re.IGNORECASE)
 ROMAN_YEARS = {"I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6}
+
+
+def normalise_time_range(value: str) -> str:
+    """Rewrite a time-column value into the standard "HH:MM-HH:MM" form.
+
+    Source PDFs mix formats ("10.00- 18.00", "9:00 – 13:00"); everything is
+    converted to zero-padded HH:MM with a plain hyphen before matching.
+    """
+    value = _normalise(value)
+    value = RAW_TIME_RE.sub(lambda match: f"{int(match.group(1)):02d}:{match.group(2)}", value)
+    return re.sub(r"\s*-\s*", "-", value)
+
 
 def _normalise(value: str) -> str:
     return re.sub(r"\s+", " ", value.replace("‐", "-").replace("–", "-")).strip()
@@ -77,7 +91,7 @@ def _event_from_region(
         column: _normalise(" ".join(word["text"] for word in sorted(items, key=lambda item: (item["top"], item["x0"]))))
         for column, items in fields.items()
     }
-    time_match = TIME_RE.search(values.get(1, ""))
+    time_match = TIME_RE.search(normalise_time_range(values.get(1, "")))
     if not time_match:
         return None
 
