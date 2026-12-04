@@ -14,6 +14,24 @@ It never imports every listed event by default: choose the study year or
 class and, where relevant, which optional groups to include. Entries without a
 date and time are reported for review and are not added to the calendar.
 
+## Subscribe
+
+Published through GitHub Pages from `main` / `docs`. Add a calendar to Outlook,
+Google Calendar, Apple Calendar or any other app by URL ("subscribe from web"):
+
+| Calendar                    | Subscription address                                                                                     |
+|-----------------------------|----------------------------------------------------------------------------------------------------------|
+| History ID – Year 2, sem. 1 | `https://apo-chronos.github.io/calendars/history-id/history-calendar-2-1-iasi-current.ics`               |
+| Liceul Varlaam – 9B         | `https://apo-chronos.github.io/calendars/liceul-varlaam/liceul-varlaam-9b-calendar-full-iasi-current.ics` |
+
+Only the stable `-current.ics` feeds are listed. They are overwritten on every
+refresh, so subscribers get updates automatically. The dated snapshots in
+`docs/` are historical records and are deliberately not listed here.
+
+> **Rule:** whenever a public feed is added, renamed or removed, update this
+> table in the same change. List only `-current.ics` addresses, never dated
+> snapshots. `tests/test_readme_subscriptions.py` enforces this.
+
 ## Install
 
 ```powershell
@@ -60,8 +78,8 @@ docs/liceul-varlaam/liceul-varlaam-9b-calendar-full-iasi-2026-09-30.ics
 docs/liceul-varlaam/liceul-varlaam-9b-calendar-full-iasi-current.ics
 ```
 
-Subscribe Outlook to the `-current.ics` URL after GitHub Pages is enabled.
-The dated file is retained as a historical record.
+Subscribe to the `-current.ics` URL (see [Subscribe](#subscribe)). The dated
+file is retained as a historical record.
 
 ## School timetables
 
