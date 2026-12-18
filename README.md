@@ -7,6 +7,7 @@ feeds. It currently understands two layouts:
 |--------------|------------------------------------------------|----------------------|
 | `uaic`       | UAIC faculty schedules (dated sessions)        | one per study year   |
 | `asc-weekly` | School timetables exported from aSc Timetables | one per class (page) |
+| `uaic-exams` | UAIC exam schedules (one PDF per study year)   | one, by subject list |
 
 The format is detected automatically; use `--format` to force one.
 
@@ -52,7 +53,8 @@ calendar-import --profile liceul-varlaam-9b --file "C:\Downloads\orar clase.pdf"
 Any command-line option overrides the profile. Profile keys use the option
 names with underscores: `format`, `file`, `url`, `domain`, `class_type`,
 `feeds`, `semester`, `location`, `published_date`, `optional`, `school_year`,
-`from_date`, `docs_root`, `cache_file`.
+`from_date`, `docs_root`, `cache_file`, `kind`, `reminders`, `subjects_file`,
+`track`. `file` and `url` may be lists to combine several PDFs.
 
 ## Command-line use
 
@@ -92,6 +94,31 @@ file is retained as a historical record.
 - Split cells (e.g. French / German in the same period) become two overlapping
   events tagged `CATEGORIES:SPLIT`, each noting the parallel lesson.
 - `--class-type` defaults to the class name in lowercase (`9b`).
+
+## Assessments (exams and deadlines)
+
+Exam schedules ("Programarea examenelor", one PDF per study year) become a
+separate feed holding only the exams you take, so nothing else appears in your calendar:
+
+```powershell
+calendar-import --profile history-id-2-assessments --list-subjects   # exact names, by year
+calendar-import --profile history-id-2-assessments                   # write the feed
+```
+
+- Only the `track` column is read (`id-iasi`, `if` or `id-focsani`).
+- Your subjects go in `subjects/history-id-2-1.yaml`; copy
+  `subjects/history-id-2-1.example.yaml` to start. List this year's subjects
+  under `subjects` and exams owed from earlier years under `carried_over`
+  (with their `year`). Add that year's PDF to the profile's `file` list too.
+  Personal subject files are git-ignored.
+- Names match regardless of diacritics, case and spacing, but never partially.
+  A selected subject with no entry in the PDFs is reported as a warning.
+- Exams are timed events (`EXAM - …`); work sent by email is an all-day
+  `DEADLINE - …` on the due date. Both carry `CATEGORIES:ASSESSMENT` and the
+  profile's `reminders` (e.g. 3 days and 1 day before).
+- The feed is written as
+  `docs/history-id/history-assessments-2-1-iasi-current.ics` (plus a dated
+  snapshot); add it to the Subscribe table when it is first published.
 
 ## Optional classes (UAIC)
 
