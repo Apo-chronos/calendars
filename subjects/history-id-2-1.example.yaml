@@ -4,8 +4,8 @@
 # Matching ignores diacritics, case and spacing; otherwise names must be whole.
 year: 2                     # current year of study
 subjects:
-  - România modernă
-  - Europa modernă
+  - Exact course name from the list
+  - Another course name
 carried_over:               # exams owed from earlier years; delete once passed
-  - name: Preistorie generală
+  - name: Course name from an earlier year's PDF
     year: 1
