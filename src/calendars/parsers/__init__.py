@@ -13,9 +13,10 @@ import pdfplumber
 from .asc_weekly import AscWeeklyParser
 from .base import ScheduleParser
 from .uaic_dated import UaicDatedParser
+from .uaic_exams import UaicExamsParser
 
 PARSERS: dict[str, ScheduleParser] = {
-    parser.name: parser for parser in (UaicDatedParser(), AscWeeklyParser())
+    parser.name: parser for parser in (UaicExamsParser(), UaicDatedParser(), AscWeeklyParser())
 }
 
 

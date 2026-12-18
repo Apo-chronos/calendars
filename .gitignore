@@ -7,3 +7,7 @@ source-documents/
 *.pdf
 *.doc*
 *.xls*
+
+# Personal enrolment (which exams are taken or owed); only examples are tracked.
+subjects/*
+!subjects/*.example.yaml
