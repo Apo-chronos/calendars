@@ -82,6 +82,13 @@ def render_ics(events: list[ScheduleEvent], metadata: FeedMetadata) -> str:
         if event.date_has_note:
             description.append("The source schedule marks this date with an asterisk.")
         description.extend(event.notes)
+        if metadata.kind == "assessments" and "ASSESSMENT" not in categories:
+            categories.append("ASSESSMENT")
+        alarms = [
+            line
+            for reminder in metadata.reminders
+            for line in ("BEGIN:VALARM", "ACTION:DISPLAY", f"TRIGGER:-{reminder}", f"DESCRIPTION:{_escape(summary)}", "END:VALARM")
+        ]
         lines.extend(
             [
                 "BEGIN:VEVENT",
@@ -93,6 +100,7 @@ def render_ics(events: list[ScheduleEvent], metadata: FeedMetadata) -> str:
                 f"LOCATION:{_escape(event.location)}",
                 f"DESCRIPTION:{_escape(chr(10).join(description))}",
                 *( [f"CATEGORIES:{','.join(categories)}"] if categories else [] ),
+                *alarms,
                 "END:VEVENT",
             ]
         )

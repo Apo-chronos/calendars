@@ -15,6 +15,7 @@ PROFILE_DIR = Path("sources")
 KNOWN_KEYS = {
     "format", "file", "url", "domain", "class_type", "feeds", "semester", "location",
     "published_date", "optional", "school_year", "from_date", "docs_root", "cache_file",
+    "kind", "reminders", "subjects_file",
 }
 
 
@@ -30,7 +31,9 @@ def load_profile(name_or_path: str) -> dict:
         raise ValueError(f"Unknown setting(s) in {path}: {', '.join(sorted(unknown))}")
     if "feeds" in data:
         data["feeds"] = [str(feed) for feed in data["feeds"]]
-    for key in ("semester", "class_type", "domain", "location"):
+    if "reminders" in data:
+        data["reminders"] = [str(value).upper() for value in data["reminders"]]
+    for key in ("semester", "class_type", "domain", "location", "kind"):
         if key in data:
             data[key] = str(data[key]).lower()
     return data

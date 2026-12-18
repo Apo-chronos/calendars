@@ -32,6 +32,10 @@ class ScheduleEvent:
 class ReviewItem:
     message: str
     source_page: int
+    # Set when the problem belongs to one subject, so a subject filter can
+    # drop reviews for courses the student does not take.
+    subject: str = ""
+    year: int | None = None
 
 
 @dataclass(frozen=True)
@@ -45,7 +49,8 @@ class ParseResult:
 @dataclass(frozen=True)
 class Naming:
     """File-name templates. Placeholders: domain, class_type, year, semester,
-    location, stamp (the publishing date, or "current"), feed."""
+    location, stamp (the publishing date, or "current"), feed, kind
+    ("calendar" for timetables, "assessments" for exam feeds)."""
 
     directory: str
     filename: str
@@ -55,14 +60,14 @@ class Naming:
 # The original convention, used for UAIC faculty schedules.
 UAIC_NAMING = Naming(
     directory="{domain}-{class_type}",
-    filename="{domain}-calendar-{year}-{semester}-{location}-{stamp}.ics",
+    filename="{domain}-{kind}-{year}-{semester}-{location}-{stamp}.ics",
     calendar_name="{domain_title} {class_type_upper} - Year {year}",
 )
 
 # School timetables: one folder per school, one feed per class.
 SCHOOL_NAMING = Naming(
     directory="{domain}",
-    filename="{domain}-{class_type}-calendar-{semester}-{location}-{stamp}.ics",
+    filename="{domain}-{class_type}-{kind}-{semester}-{location}-{stamp}.ics",
     calendar_name="{domain_title} {class_type_upper}",
 )
 
@@ -77,6 +82,9 @@ class FeedMetadata:
     published_date: date
     naming: Naming = UAIC_NAMING
     feed: str = ""
+    kind: str = "calendar"
+    # ISO 8601 durations before each event, e.g. ("P3D", "P1D").
+    reminders: tuple[str, ...] = ()
 
     def _values(self, stamp: str) -> dict[str, str]:
         return {
@@ -87,6 +95,7 @@ class FeedMetadata:
             "location": self.location,
             "stamp": stamp,
             "feed": self.feed,
+            "kind": self.kind,
             "domain_title": self.domain.replace("-", " ").title(),
             "class_type_upper": self.class_type.upper(),
         }
@@ -105,7 +114,8 @@ class FeedMetadata:
 
     @property
     def calendar_name(self) -> str:
-        return self.naming.calendar_name.format(**self._values(""))
+        name = self.naming.calendar_name.format(**self._values(""))
+        return name if self.kind == "calendar" else f"{name} - {self.kind.replace('-', ' ').title()}"
 
     def output_paths(self, docs_root: Path) -> tuple[Path, Path]:
         feed_dir = docs_root / self.directory_name
