@@ -1,0 +1,20 @@
+# UAIC Faculty of History, distance learning (ID Iaşi): exams and deadlines.
+# Only the subjects in subjects_file are imported, from any year's PDF.
+# List the exact names first:
+#   calendar-import --profile history-id-2-assessments --list-subjects
+# Refresh:
+#   calendar-import --profile history-id-2-assessments
+# Output: docs/history-id/history-assessments-2-1-iasi-<date>.ics
+format: uaic-exams
+file:                       # one PDF per study year; keep years you owe exams from
+  - source-documents/Examene-ID-IASI-1-1-16dec2026.pdf
+  - source-documents/Examene-ID-IASI-2-1-16dec2026.pdf
+track: id-iasi              # column read from the PDF: if, id-iasi or id-focsani
+domain: history
+class_type: id
+semester: 1
+location: iasi
+kind: assessments
+reminders: [P3D, P1D]       # alerts 3 days and 1 day before
+subjects_file: subjects/history-id-2-1.yaml
+# published_date is read from the PDF's signature line (e.g. "MV/16.12.2026").
