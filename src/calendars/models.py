@@ -22,6 +22,10 @@ class ScheduleEvent:
     feed: str = ""
     notes: tuple[str, ...] = ()
     categories: tuple[str, ...] = ()
+    # Calendar title when it should differ from the subject ("EXAM - ...").
+    title: str = ""
+    # Deadlines and untimed exams: a whole-day event; start/end are ignored.
+    all_day: bool = False
 
     @property
     def feed_key(self) -> str:

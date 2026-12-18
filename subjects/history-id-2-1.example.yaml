@@ -1,0 +1,11 @@
+# Subjects you take this semester. Copy to history-id-2-1.yaml (git-ignored)
+# and paste names from:
+#   calendar-import --profile history-id-2-assessments --list-subjects
+# Matching ignores diacritics, case and spacing; otherwise names must be whole.
+year: 2                     # current year of study
+subjects:
+  - România modernă
+  - Europa modernă
+carried_over:               # exams owed from earlier years; delete once passed
+  - name: Preistorie generală
+    year: 1

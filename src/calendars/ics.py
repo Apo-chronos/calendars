@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import hashlib
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from .models import FeedMetadata, ScheduleEvent
@@ -53,7 +53,10 @@ def _fold(line: str, limit: int = 75) -> str:
 
 
 def _event_uid(event: ScheduleEvent, metadata: FeedMetadata) -> str:
-    basis = "|".join((metadata.domain, metadata.class_type, str(event.year), event.date.isoformat(), event.start.isoformat(), event.subject))
+    parts = [metadata.domain, metadata.class_type, str(event.year), event.date.isoformat(), event.start.isoformat(), event.subject]
+    if metadata.kind != "calendar":  # keep assessment UIDs apart from same-day classes
+        parts.append(metadata.kind)
+    basis = "|".join(parts)
     return hashlib.sha256(basis.encode("utf-8")).hexdigest()[:24] + "@apo-chronos.github.io"
 
 
@@ -70,9 +73,16 @@ def render_ics(events: list[ScheduleEvent], metadata: FeedMetadata) -> str:
         *VTIMEZONE,
     ]
     for event in events:
-        start = datetime.combine(event.date, event.start, tzinfo=TIMEZONE).strftime("%Y%m%dT%H%M%S")
-        end = datetime.combine(event.date, event.end, tzinfo=TIMEZONE).strftime("%Y%m%dT%H%M%S")
-        summary = event.subject
+        if event.all_day:
+            when = [
+                f"DTSTART;VALUE=DATE:{event.date.strftime('%Y%m%d')}",
+                f"DTEND;VALUE=DATE:{(event.date + timedelta(days=1)).strftime('%Y%m%d')}",
+            ]
+        else:
+            start = datetime.combine(event.date, event.start, tzinfo=TIMEZONE).strftime("%Y%m%dT%H%M%S")
+            end = datetime.combine(event.date, event.end, tzinfo=TIMEZONE).strftime("%Y%m%dT%H%M%S")
+            when = [f"DTSTART;TZID=Europe/Bucharest:{start}", f"DTEND;TZID=Europe/Bucharest:{end}"]
+        summary = event.title or event.subject
         description = [f"Instructor: {event.instructor or 'Not provided'}", f"Source page: {event.source_page}"]
         categories: list[str] = list(event.categories)
         if event.optional_group is not None:
@@ -94,8 +104,7 @@ def render_ics(events: list[ScheduleEvent], metadata: FeedMetadata) -> str:
                 "BEGIN:VEVENT",
                 f"UID:{_event_uid(event, metadata)}",
                 f"DTSTAMP:{now}",
-                f"DTSTART;TZID=Europe/Bucharest:{start}",
-                f"DTEND;TZID=Europe/Bucharest:{end}",
+                *when,
                 f"SUMMARY:{_escape(summary)}",
                 f"LOCATION:{_escape(event.location)}",
                 f"DESCRIPTION:{_escape(chr(10).join(description))}",

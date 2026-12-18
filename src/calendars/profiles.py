@@ -15,7 +15,7 @@ PROFILE_DIR = Path("sources")
 KNOWN_KEYS = {
     "format", "file", "url", "domain", "class_type", "feeds", "semester", "location",
     "published_date", "optional", "school_year", "from_date", "docs_root", "cache_file",
-    "kind", "reminders", "subjects_file",
+    "kind", "reminders", "subjects_file", "track",
 }
 
 

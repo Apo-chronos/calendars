@@ -8,10 +8,10 @@ from datetime import date
 from pathlib import Path
 
 from .ics import render_ics
-from .models import FeedMetadata
+from .models import FeedMetadata, ParseResult
 from .parsers import detect_parser, get_parser
 from .profiles import load_profile
-from .subjects import load_enrolment, select_events, select_reviews, subjects_by_year
+from .subjects import load_enrolment, normalise_subject, select_events, select_reviews, subjects_by_year
 
 DEFAULTS = {
     "format": "auto",
@@ -51,8 +51,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Create selected ICS feeds from schedule PDFs.")
     parser.add_argument("--profile", help="Settings file: a name in sources/ (without .yaml) or a path.")
     source = parser.add_mutually_exclusive_group()
-    source.add_argument("--file", type=Path, help="Path to a downloaded schedule PDF.")
-    source.add_argument("--url", help="Public URL of a schedule PDF to download.")
+    source.add_argument("--file", type=Path, action="append", help="Path to a downloaded schedule PDF; repeat to combine PDFs.")
+    source.add_argument("--url", action="append", help="Public URL of a schedule PDF to download; repeat to combine PDFs.")
     parser.add_argument("--format", help="Parser to use: uaic, asc-weekly, or auto (default).")
     parser.add_argument("--domain", type=_slug)
     parser.add_argument("--class-type", type=_slug)
@@ -81,7 +81,12 @@ def _settings(args: argparse.Namespace) -> dict:
         settings.pop("file", None)
         settings.pop("url", None)
     settings.update({key: value for key, value in vars(args).items() if value not in (None, False) and key != "profile"})
-    for key in ("file", "school_year", "docs_root", "cache_file", "subjects_file"):
+    for key in ("file", "url"):
+        if settings.get(key) is not None and not isinstance(settings[key], list):
+            settings[key] = [settings[key]]
+    if settings.get("file"):
+        settings["file"] = [Path(value) for value in settings["file"]]
+    for key in ("school_year", "docs_root", "cache_file", "subjects_file"):
         if settings.get(key) is not None:
             settings[key] = Path(settings[key])
     return settings
@@ -93,22 +98,29 @@ def main(argv: list[str] | None = None) -> int:
         if not settings.get(key):
             raise SystemExit(f"Missing --{key} (or '{key}' in the profile).")
     if settings.get("file"):
-        source_path = settings["file"]
+        sources = settings["file"]
     elif settings.get("url"):
-        source_path = _download(settings["url"], settings["cache_file"])
+        cache = settings["cache_file"]
+        sources = [
+            _download(url, cache if index == 0 else cache.with_name(f"{cache.stem}-{index + 1}{cache.suffix}"))
+            for index, url in enumerate(settings["url"])
+        ]
     else:
-        raise SystemExit("Give a PDF with --file or --url (or 'url' in the profile).")
-    if not source_path.exists():
-        raise FileNotFoundError(f"Schedule PDF not found: {source_path}")
+        raise SystemExit("Give a PDF with --file or --url (or 'file'/'url' in the profile).")
+    for path in sources:
+        if not path.exists():
+            raise FileNotFoundError(f"Schedule PDF not found: {path}")
 
-    schedule_parser = detect_parser(source_path) if settings["format"] == "auto" else get_parser(settings["format"])
+    schedule_parser = detect_parser(sources[0]) if settings["format"] == "auto" else get_parser(settings["format"])
     print(f"Format: {schedule_parser.name}")
+    source_path = _Sources(sources)
+    schedule_parser = _combined(schedule_parser)
 
     available = schedule_parser.available_feeds(source_path)
 
     if settings.get("list_subjects"):
         result = schedule_parser.parse(source_path, {**settings, "feeds": available})
-        for year, names in subjects_by_year(result.events).items():
+        for year, names in subjects_by_year(result.events, result.reviews).items():
             print(f"{schedule_parser.feed_label.capitalize()} {year}:")
             for name in names:
                 print(f"  - {name}")
@@ -149,6 +161,41 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+class _Sources:
+    """Several PDFs of one format, read as one: feeds and events are combined."""
+
+    def __init__(self, paths: list[Path]) -> None:
+        self.paths = paths
+
+
+def _combined(schedule_parser):
+    """Wrap a parser so it accepts a _Sources and merges the results."""
+
+    class Combined:
+        name = schedule_parser.name
+        feed_label = schedule_parser.feed_label
+        naming = schedule_parser.naming
+
+        @staticmethod
+        def available_feeds(sources: _Sources) -> list[str]:
+            feeds: list[str] = []
+            for path in sources.paths:
+                feeds += [feed for feed in schedule_parser.available_feeds(path) if feed not in feeds]
+            return feeds
+
+        @staticmethod
+        def parse(sources: _Sources, options: dict) -> ParseResult:
+            results = [schedule_parser.parse(path, options) for path in sources.paths]
+            dates = [result.published_date for result in results if result.published_date]
+            return ParseResult(
+                [event for result in results for event in result.events],
+                [item for result in results for item in result.reviews],
+                max(dates) if dates else None,
+            )
+
+    return Combined()
+
+
 def _published(settings: dict, result) -> date:
     published = settings.get("published_date") or result.published_date
     if published is None:
@@ -182,6 +229,9 @@ def _write_selected(schedule_parser, source_path: Path, available: list[str], se
     published = _published(settings, result)
     events, unmatched = select_events(result.events, enrolment)
     events.sort(key=lambda event: (event.date, event.start, event.subject))
+    reviews = select_reviews(result.reviews, enrolment)
+    explained = {(item.year, normalise_subject(item.subject)) for item in reviews if item.subject}
+    unmatched = [selection for selection in unmatched if selection.key not in explained]  # the review says why
     print(f"Subjects: {len(enrolment.selections)} selected from {enrolment.source}")
     for selection in unmatched:
         print(
@@ -193,7 +243,7 @@ def _write_selected(schedule_parser, source_path: Path, available: list[str], se
         _write_feed(schedule_parser, events, settings, enrolment.year, str(enrolment.year), published)
     else:
         print("No events for the selected subjects; nothing written.", file=sys.stderr)
-    _print_reviews(select_reviews(result.reviews, enrolment))
+    _print_reviews(reviews)
     return 0
 
 

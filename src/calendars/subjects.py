@@ -98,9 +98,15 @@ def select_reviews(reviews: Iterable[ReviewItem], enrolment: Enrolment) -> list[
     ]
 
 
-def subjects_by_year(events: Iterable[ScheduleEvent]) -> dict[int, list[str]]:
-    """Every distinct subject name in the PDF, as spelled there, grouped by year."""
+def subjects_by_year(events: Iterable[ScheduleEvent], reviews: Iterable[ReviewItem] = ()) -> dict[int, list[str]]:
+    """Every distinct subject name in the PDF, as spelled there, grouped by year.
+
+    Subjects that only produced a review (no usable date yet) are included, so
+    they can be selected and their review shown.
+    """
     grouped: dict[int, dict[str, str]] = {}
-    for event in events:
-        grouped.setdefault(event.year, {}).setdefault(normalise_subject(event.subject), event.subject)
+    named = [(event.year, event.subject) for event in events]
+    named += [(item.year, item.subject) for item in reviews if item.subject and item.year is not None]
+    for year, subject in named:
+        grouped.setdefault(year, {}).setdefault(normalise_subject(subject), subject)
     return {year: sorted(names.values(), key=normalise_subject) for year, names in sorted(grouped.items())}
